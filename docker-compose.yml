@@ -1,0 +1,62 @@
+version: '3.8'
+services:
+  # Backend API
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ultragym-api
+    container_name: ultragym-api
+    restart: unless-stopped
+    tty: true
+    environment:
+      SERVICE_NAME: api
+      APP_NAME: UltraGym
+    working_dir: /var/www
+    volumes:
+      - ./backend:/var/www
+    networks:
+      - ultragym-network
+
+  # Queue Worker
+  queue:
+    image: ultragym-api
+    container_name: ultragym-queue
+    restart: unless-stopped
+    command: php artisan queue:work
+    volumes:
+      - ./backend:/var/www
+    depends_on:
+      - api
+    networks:
+      - ultragym-network
+
+  # Nginx (Reverse Proxy for API)
+  nginx:
+    image: nginx:alpine
+    container_name: ultragym-nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./backend:/var/www
+      - ./nginx/conf.d:/etc/nginx/conf.d
+    networks:
+      - ultragym-network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ultragym-frontend
+    container_name: ultragym-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    networks:
+      - ultragym-network
+
+networks:
+  ultragym-network:
+    driver: bridge
